@@ -188,7 +188,13 @@ export default function HomePage() {
             {/* 상단 쿠팡 파트너스 배너 */}
             <CoupangBanner id={1018102} />
 
+            {/* 현재위치 구역 */}
             <HeroSection consensus={fetchState.data} />
+
+            {/* 중간 쿠팡 파트너스 배너 */}
+            <CoupangBanner id={1018103} />
+
+            {/* 실시간 5대 기상모델 비교 구역 */}
             <ModelCompareTable consensus={fetchState.data} />
             <WeatherChart consensus={fetchState.data} />
 
