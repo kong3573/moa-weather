@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface CoupangBannerProps {
   id: number;
@@ -20,21 +20,36 @@ export default function CoupangBanner({
   className = "",
 }: CoupangBannerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  // 컨테이너 너비에 맞춰 쿠팡 680px 고정 규격을 부모 카드 가로폭 100%로 완벽하게 확대/축소 스케일링
+  useEffect(() => {
+    function updateScale() {
+      if (!wrapperRef.current) return;
+      const availableWidth = wrapperRef.current.clientWidth;
+      if (availableWidth > 0) {
+        // 부모 너비에 맞춰 680px 쿠팡 배너를 100% 꽉 차게 스케일
+        const newScale = availableWidth / 680;
+        setScale(newScale);
+      }
+    }
+
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    // 실제 렌더링 컨테이너 너비 계산 (PC: 약 840px, 모바일: 화면폭)
-    const clientWidth = container.clientWidth || (typeof window !== "undefined" ? window.innerWidth - 32 : 840);
-    const targetWidth = Math.min(Math.max(clientWidth, 320), 860);
-
     // 기존 자식 요소 초기화
     container.innerHTML = "";
 
-    // iframe을 생성하여 document.write 충돌 방지 및 안전한 스크립트 격리 실행
+    // iframe을 생성하여 쿠팡 파트너스 원본 규격(680x140)으로 안전하게 렌더링
     const iframe = document.createElement("iframe");
-    iframe.style.width = "100%";
+    iframe.style.width = "680px";
     iframe.style.height = "140px";
     iframe.style.border = "none";
     iframe.style.overflow = "hidden";
@@ -51,13 +66,13 @@ export default function CoupangBanner({
         <html>
           <head>
             <meta charset="utf-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <meta name="viewport" content="width=680, initial-scale=1" />
             <style>
               html, body {
                 margin: 0;
                 padding: 0;
-                width: 100%;
-                height: 100%;
+                width: 680px;
+                height: 140px;
                 display: flex;
                 justify-content: center;
                 align-items: center;
@@ -65,8 +80,8 @@ export default function CoupangBanner({
                 overflow: hidden;
               }
               iframe {
-                width: 100% !important;
-                max-width: 100% !important;
+                width: 680px !important;
+                height: 140px !important;
                 margin: 0 auto !important;
               }
             </style>
@@ -80,7 +95,7 @@ export default function CoupangBanner({
                   template: "${template}",
                   trackingCode: "${trackingCode}",
                   subId: "${subId}",
-                  width: "${Math.round(targetWidth)}",
+                  width: "680",
                   height: "140",
                   tsource: ""
                 });
@@ -95,15 +110,33 @@ export default function CoupangBanner({
     }
   }, [id, trackingCode, subId, template]);
 
+  const scaledHeight = Math.round(140 * scale);
+
   return (
     <div
+      ref={wrapperRef}
       className={`card w-full flex flex-col items-center justify-center p-2 sm:p-3 my-4 overflow-hidden transition-all ${className}`}
     >
-      {/* 배너 iframe 캔버스 - PC 다른 구역들과 100% 동일한 가로폭 */}
+      {/* 
+        부모 카드 너비(PC 860px, 모바일 340px 등)에 맞춰 
+        쿠팡 원본 배너를 100% 완벽하게 채우는 반응형 스케일 뷰포트 
+      */}
       <div
-        ref={containerRef}
-        className="w-full h-[140px] flex items-center justify-center overflow-hidden"
-      />
+        className="w-full flex items-center justify-center overflow-hidden"
+        style={{ height: `${scaledHeight}px` }}
+      >
+        <div
+          style={{
+            width: "680px",
+            height: "140px",
+            transform: `scale(${scale})`,
+            transformOrigin: "center center",
+            flexShrink: 0,
+          }}
+        >
+          <div ref={containerRef} className="w-[680px] h-[140px]" />
+        </div>
+      </div>
 
       {/* 하단 배너의 하단에만 표시되는 파트너스 고지 텍스트 */}
       {showDisclaimer && (
