@@ -61,6 +61,7 @@ export default function CoupangBanner({
                 overflow: hidden;
               }
               iframe {
+                width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 auto !important;
               }
@@ -75,7 +76,7 @@ export default function CoupangBanner({
                   template: "${template}",
                   trackingCode: "${trackingCode}",
                   subId: "${subId}",
-                  width: "680",
+                  width: "100%",
                   height: "140",
                   tsource: ""
                 });
@@ -92,17 +93,17 @@ export default function CoupangBanner({
 
   return (
     <div
-      className={`w-full flex flex-col items-center justify-center my-3 overflow-hidden rounded-2xl bg-[var(--color-surface-2)]/30 border border-[var(--color-border)]/50 p-2 sm:p-3 transition-all ${className}`}
+      className={`card w-full flex flex-col items-center justify-center p-3 sm:p-4 my-4 overflow-hidden transition-all ${className}`}
     >
-      {/* 배너 iframe 캔버스 */}
+      {/* 배너 iframe 캔버스 - PC 다른 구역들과 100% 동일한 가로폭 */}
       <div
         ref={containerRef}
-        className="w-full max-w-[680px] h-[140px] flex items-center justify-center overflow-hidden"
+        className="w-full h-[140px] flex items-center justify-center overflow-hidden"
       />
 
       {/* 하단 배너의 하단에만 표시되는 파트너스 고지 텍스트 */}
       {showDisclaimer && (
-        <p className="w-full text-center pt-2 text-[10px] text-[var(--color-text-3)] opacity-75">
+        <p className="w-full text-center pt-2.5 text-[10px] text-[var(--color-text-3)] opacity-75">
           이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
         </p>
       )}
