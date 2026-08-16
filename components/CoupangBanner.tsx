@@ -25,6 +25,10 @@ export default function CoupangBanner({
     const container = containerRef.current;
     if (!container) return;
 
+    // 실제 렌더링 컨테이너 너비 계산 (PC: 약 840px, 모바일: 화면폭)
+    const clientWidth = container.clientWidth || (typeof window !== "undefined" ? window.innerWidth - 32 : 840);
+    const targetWidth = Math.min(Math.max(clientWidth, 320), 860);
+
     // 기존 자식 요소 초기화
     container.innerHTML = "";
 
@@ -76,7 +80,7 @@ export default function CoupangBanner({
                   template: "${template}",
                   trackingCode: "${trackingCode}",
                   subId: "${subId}",
-                  width: "100%",
+                  width: "${Math.round(targetWidth)}",
                   height: "140",
                   tsource: ""
                 });
@@ -93,7 +97,7 @@ export default function CoupangBanner({
 
   return (
     <div
-      className={`card w-full flex flex-col items-center justify-center p-3 sm:p-4 my-4 overflow-hidden transition-all ${className}`}
+      className={`card w-full flex flex-col items-center justify-center p-2 sm:p-3 my-4 overflow-hidden transition-all ${className}`}
     >
       {/* 배너 iframe 캔버스 - PC 다른 구역들과 100% 동일한 가로폭 */}
       <div
@@ -103,7 +107,7 @@ export default function CoupangBanner({
 
       {/* 하단 배너의 하단에만 표시되는 파트너스 고지 텍스트 */}
       {showDisclaimer && (
-        <p className="w-full text-center pt-2.5 text-[10px] text-[var(--color-text-3)] opacity-75">
+        <p className="w-full text-center pt-2 text-[10px] text-[var(--color-text-3)] opacity-75">
           이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
         </p>
       )}
