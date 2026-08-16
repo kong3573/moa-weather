@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>모아날씨 | 기상청·글로벌 날씨 비교 및 앙상블 평균 예보</title>
+  <link>https://kong3573.github.io/moa-weather/</link>
+  <description>기상청, 유럽(ECMWF), 미국(GFS), 독일(ICON), 일본(JMA) 등 국내외 주요 5대 기상청 예보를 실시간 비교 분석하는 앙상블 날씨 서비스</description>
+  <language>ko-KR</language>
+  <lastBuildDate>Sun, 16 Aug 2026 06:24:00 GMT</lastBuildDate>
+  <atom:link href="https://kong3573.github.io/moa-weather/rss.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>모아날씨 실시간 5대 기상모델 날씨 종합</title>
+    <link>https://kong3573.github.io/moa-weather/</link>
+    <description>전국 실시간 기온, 강수확률, 예상 강수량 및 5개 모델 예측 비교</description>
+    <pubDate>Sun, 16 Aug 2026 06:24:00 GMT</pubDate>
+    <guid>https://kong3573.github.io/moa-weather/</guid>
+  </item>
+</channel>
+</rss>
