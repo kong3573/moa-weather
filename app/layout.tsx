@@ -33,8 +33,11 @@ export const metadata: Metadata = {
     locale: "ko_KR",
     type: "website",
   },
+  verification: {
+    google: "Bk2ZGdBa_UByTFuQ6idGZE6MR4COcZoCzYW3bS6Djo0",
+  },
   alternates: {
-    canonical: "https://moaweather.app",
+    canonical: "https://kong3573.github.io/moa-weather/",
   },
 };
 

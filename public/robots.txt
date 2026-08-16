@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kong3573.github.io/moa-weather/sitemap.xml
