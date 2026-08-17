@@ -71,11 +71,88 @@ function calculateApparentTemp(t: number, wMs: number, rh: number): number {
   return -0.2442 + 0.55399 * tw + 0.45535 * t - 0.0022 * Math.pow(tw, 2) + 0.00278 * tw * t + 3.0;
 }
 
-/** KST(UTC+9) 현재 시각 구하기 */
-function getKstNow(): Date {
-  const now = new Date();
-  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-  return new Date(utc + 9 * 60 * 60000);
+/** KST 기준 날짜/시간 컴포넌트 안전하게 추출 */
+function getKstDateInfo(date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+} {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const parts = formatter.formatToParts(date);
+  const get = (type: string) =>
+    parseInt(parts.find((p) => p.type === type)?.value || "0", 10);
+  let hour = get("hour");
+  if (hour === 24) hour = 0;
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour,
+    minute: get("minute"),
+  };
+}
+
+/** 초단기실황 base_date, base_time 계산 */
+function getUltraSrtNcstBase(date = new Date()): { baseDate: string; baseTime: string } {
+  const kst = getKstDateInfo(date);
+  const d = new Date(Date.UTC(kst.year, kst.month - 1, kst.day, kst.hour, kst.minute));
+  // 실황은 매시간 40분 이후 발표 (45분 전이면 1시간 전 조회)
+  if (kst.minute < 45) {
+    d.setUTCHours(d.getUTCHours() - 1);
+  }
+  const yr = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dy = String(d.getUTCDate()).padStart(2, "0");
+  const hr = String(d.getUTCHours()).padStart(2, "0");
+  return { baseDate: `${yr}${mo}${dy}`, baseTime: `${hr}00` };
+}
+
+/** 단기예보 base_date, base_time 계산 */
+function getVilageFcstBase(date = new Date()): { baseDate: string; baseTime: string } {
+  const kst = getKstDateInfo(date);
+  const baseHours = [2, 5, 8, 11, 14, 17, 20, 23];
+  const d = new Date(Date.UTC(kst.year, kst.month - 1, kst.day, kst.hour, kst.minute));
+
+  let foundHour: number | null = null;
+  for (let i = baseHours.length - 1; i >= 0; i--) {
+    const h = baseHours[i];
+    // 각 발표시각 10분 이후부터 조회 가능
+    if (kst.hour > h || (kst.hour === h && kst.minute >= 10)) {
+      foundHour = h;
+      break;
+    }
+  }
+
+  if (foundHour === null) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    foundHour = 23;
+  }
+
+  const yr = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dy = String(d.getUTCDate()).padStart(2, "0");
+  const hr = String(foundHour).padStart(2, "0");
+  return { baseDate: `${yr}${mo}${dy}`, baseTime: `${hr}00` };
+}
+
+/** serviceKey URL 안전 포맷 */
+function formatServiceKey(key: string): string {
+  try {
+    const decoded = decodeURIComponent(key);
+    return encodeURIComponent(decoded);
+  } catch {
+    return key;
+  }
 }
 
 /** 초단기실황 조회 */
@@ -84,22 +161,19 @@ async function fetchUltraSrtNcst(
   nx: number,
   ny: number
 ): Promise<CurrentWeather | null> {
-  const now = getKstNow();
-  // 실황은 매시간 40분 이후 발표 (45분 전이면 이전 시간 조회)
-  if (now.getMinutes() < 45) {
-    now.setHours(now.getHours() - 1);
-  }
-
-  const baseDate = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-  const baseTime = `${String(now.getHours()).padStart(2, "0")}00`;
-
-  const url = `http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=${serviceKey}&numOfRows=100&pageNo=1&dataType=JSON&base_date=${baseDate}&base_time=${baseTime}&nx=${nx}&ny=${ny}`;
+  const { baseDate, baseTime } = getUltraSrtNcstBase();
+  const encodedKey = formatServiceKey(serviceKey);
+  const url = `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=${encodedKey}&numOfRows=100&pageNo=1&dataType=JSON&base_date=${baseDate}&base_time=${baseTime}&nx=${nx}&ny=${ny}`;
 
   try {
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn(`[KMA Ncst HTTP Error] status: ${res.status}`);
+      return null;
+    }
     const data: KmaResponse = await res.json();
-    if (data.response.header.resultCode !== "00" || !data.response.body?.items?.item) {
+    if (data.response?.header?.resultCode !== "00" || !data.response?.body?.items?.item) {
+      console.warn(`[KMA Ncst API Error] ${data.response?.header?.resultCode}: ${data.response?.header?.resultMsg}`);
       return null;
     }
 
@@ -161,37 +235,19 @@ async function fetchVilageFcst(
   nx: number,
   ny: number
 ): Promise<HourlyDataPoint[]> {
-  const now = getKstNow();
-  const baseHours = [2, 5, 8, 11, 14, 17, 20, 23];
-
-  let targetDt = new Date(now.getTime());
-  let foundHour: number | null = null;
-
-  for (let i = baseHours.length - 1; i >= 0; i--) {
-    const h = baseHours[i];
-    const checkDt = new Date(now.getTime());
-    checkDt.setHours(h, 10, 0, 0); // 10분 이후 조회 가능
-    if (now >= checkDt) {
-      foundHour = h;
-      break;
-    }
-  }
-
-  if (foundHour === null) {
-    targetDt.setDate(targetDt.getDate() - 1);
-    foundHour = 23;
-  }
-
-  const baseDate = `${targetDt.getFullYear()}${String(targetDt.getMonth() + 1).padStart(2, "0")}${String(targetDt.getDate()).padStart(2, "0")}`;
-  const baseTime = `${String(foundHour).padStart(2, "0")}00`;
-
-  const url = `http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=${serviceKey}&numOfRows=1000&pageNo=1&dataType=JSON&base_date=${baseDate}&base_time=${baseTime}&nx=${nx}&ny=${ny}`;
+  const { baseDate, baseTime } = getVilageFcstBase();
+  const encodedKey = formatServiceKey(serviceKey);
+  const url = `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=${encodedKey}&numOfRows=1000&pageNo=1&dataType=JSON&base_date=${baseDate}&base_time=${baseTime}&nx=${nx}&ny=${ny}`;
 
   try {
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.warn(`[KMA VilageFcst HTTP Error] status: ${res.status}`);
+      return [];
+    }
     const data: KmaResponse = await res.json();
-    if (data.response.header.resultCode !== "00" || !data.response.body?.items?.item) {
+    if (data.response?.header?.resultCode !== "00" || !data.response?.body?.items?.item) {
+      console.warn(`[KMA VilageFcst API Error] ${data.response?.header?.resultCode}: ${data.response?.header?.resultMsg}`);
       return [];
     }
 
